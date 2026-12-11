@@ -99,8 +99,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 .summary p{margin:4px 0}
 .hint{background:var(--fallbg);color:var(--ink);border-radius:16px;padding:14px 18px;text-align:left;margin-top:18px;font-size:.9rem}
 
-/* Placeholder screens */
-.soon{background:var(--card);border:2px dashed var(--line-strong);border-radius:18px;padding:30px;text-align:center;color:var(--soft)}
+
 
 /* My log */
 .filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
@@ -124,3 +123,26 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 .empty{background:var(--card);border:2px dashed var(--line-strong);border-radius:18px;padding:30px;text-align:center;color:var(--soft)}
 .danger-zone{margin-top:36px;padding-top:16px;border-top:2px solid var(--line)}
 .danger-zone p{margin:0}
+
+/* Send my log */
+.range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.range .chip{border-radius:16px;padding:0 12px}
+.range .chip.wide{grid-column:1/-1}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.two .field{margin:4px 0}
+.range-sum{margin:8px 0 6px;font-weight:700}
+.big{width:100%;display:flex;align-items:center;gap:16px;min-height:72px;padding:16px 20px;margin-top:12px;text-align:left;font-size:1.1rem;font-weight:700;line-height:1.2;background:var(--card);color:var(--ink);border:3px solid var(--line-strong);border-radius:20px;text-decoration:none}
+.big svg{width:40px;height:40px;flex:none}
+.big small{display:block;font-weight:400;font-size:.8rem;color:var(--soft);margin-top:4px;overflow-wrap:anywhere}
+.big.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.big.primary small{color:inherit}
+.big[disabled],.big.off{opacity:.4;cursor:default;pointer-events:none}
+.live{margin-top:14px}
+.msg.bad{border-color:var(--fall-ink)}
+.preview-h{font-size:1rem;margin:28px 0 8px}
+.preview{overflow-x:auto;border:2px solid var(--line);border-radius:16px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:.8rem}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{white-space:nowrap}
+td.n{white-space:nowrap}
+@media(max-width:420px){.two{grid-template-columns:minmax(0,1fr)}}

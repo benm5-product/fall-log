@@ -8,8 +8,10 @@ in plain English and tell me what to test on a phone.
 
 ## How it's built
 - React + Vite + TypeScript, one page, no router. Dexie (IndexedDB) for storage.
-- `src/core/` plain logic with no React (dates, entry rules; later CSV, report
-  totals). Unit-tested.
+- `src/core/` plain logic with no React (dates, entry rules, date ranges, CSV,
+  text export; later report totals). Unit-tested.
+- `src/platform/` share sheet, file saving, copy. The Android app will swap
+  these for native versions.
 - `src/data/` the only code that touches storage. All entry reads/writes go
   through `entriesRepo` so Supabase sync can be added there later.
 - `src/ui/` screens. `src/styles/app.css` colours and sizes.

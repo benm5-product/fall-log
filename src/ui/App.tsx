@@ -2,13 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Entry, Kind } from '../core/entry';
 import type { KindFilter } from '../core/summary';
 import { entriesRepo, requestPersistentStorage } from '../data/entriesRepo';
-import { DEFAULT_SETTINGS, getSettings, type Settings } from '../data/settings';
+import { DEFAULT_SETTINGS, getSettings, setSetting, type Settings } from '../data/settings';
 import { useLive } from '../data/useLive';
 import { Ask } from './screens/Ask';
 import { Done } from './screens/Done';
 import { Home } from './screens/Home';
 import { Log } from './screens/Log';
-import { Soon } from './screens/Soon';
+import { Send } from './screens/Send';
 
 type Screen =
   | { name: 'home' }
@@ -125,7 +125,15 @@ export function App() {
           }}
         />
       )}
-      {screen.name === 'send' && <Soon title="Send my log" onBack={home} />}
+      {screen.name === 'send' && (
+        <Send
+          entries={entries}
+          name={settings.name}
+          sendTo={settings.sendTo}
+          onSendTo={(email) => void setSetting('sendTo', email).catch(() => {})}
+          onBack={home}
+        />
+      )}
     </main>
   );
 }
