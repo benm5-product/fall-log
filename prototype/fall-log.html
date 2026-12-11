@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fall log</title>
+<meta name="claude:search" content="A simple large-button app prototype for recording falls and near misses. Tap a big tile, answer a few picture-free questions about when, where and why, and the entry is saved to a log. The log can be exported as a spreadsheet, copied, or sent by email. Designed with very large tiles and high-contrast text for older users, like an accessible health diary or incident tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, kind, plain words; one question per screen.
+   IDEA: a kitchen-bench diary — big coloured tabs you press like buttons.
+   PICTURE: the four home tiles are the picture; fall = coral, near miss = amber.
+   COLOUR/TYPE: warm paper, deep slate ink, coral + amber; Atkinson Hyperlegible (made for low vision), 20px base.
+   LAYOUT: one column, max 640px, tiles in a 2x2 grid, everything 72px+ tall. */
+:root{color-scheme:light dark;--bg:light-dark(#fbf7f1,#16191b);--card:light-dark(#ffffff,#22272a);--ink:light-dark(#1d2529,#f3efe8);--soft:light-dark(#5a6468,#b5bcbf);--line:light-dark(#e3dccf,#3a4145);--fall:light-dark(#c8402a,#ef6a52);--near:light-dark(#b97a00,#f2b53a);--ok:light-dark(#2f6f5e,#6cc3a8);--fallbg:light-dark(#fde9e4,#3b221d);--nearbg:light-dark(#fdf1d6,#3a2f17)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.45 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:640px;margin:0 auto;padding:20px max(4vw,16px) 48px}
+h1,h2{line-height:1.1;margin:0 0 6px;text-wrap:balance}h1{font-size:clamp(32px,7vw,44px)}h2{font-size:clamp(28px,6vw,36px)}
+.sub{color:var(--soft);margin:0 0 22px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:20px;min-height:72px}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:4px solid var(--ink);outline-offset:3px}
+.view{display:none}.view.on{display:block;animation:in .25s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.home-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:8px 0 20px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:14px;padding:20px;min-height:170px;text-align:left;font-size:26px;font-weight:700;line-height:1.1;box-shadow:0 2px 0 var(--line)}
+.tile svg{width:52px;height:52px}
+.tile small{display:block;font-size:17px;font-weight:400;margin-top:6px;opacity:.85}
+.t-fall{background:var(--fall);color:#fff;grid-column:1/-1;min-height:190px;font-size:32px}
+.t-near{background:var(--near);color:#fff}
+.t-plain{background:var(--card);border:2px solid var(--line)}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.stat{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:16px 18px}
+.stat b{display:block;font-size:44px;line-height:1}.stat span{color:var(--soft);font-size:17px}
+.sample{font-size:15px;color:var(--soft);margin-top:18px}
+.sample button{min-height:44px;background:none;text-decoration:underline;padding:0 4px;color:inherit;font-size:15px}
+@media(max-width:380px){.tile{font-size:22px;min-height:150px}.t-fall{font-size:28px}}
+</style>
+<section class="view on" id="v-home">
+  <div class="home-top"><h1>Hello</h1><span class="sub" id="today"></span></div>
+  <p class="sub">What would you like to do?</p>
+  <div class="tiles">
+    <button class="tile t-fall" data-go="fall">
+      <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><circle cx="30" cy="9" r="5"/><path d="M28 16 18 28l10 4 6 12M18 28 6 34M24 22l12 2"/><path d="M4 44h40"/></svg>
+      <span>I had a fall<small>Tap to record it</small></span>
+    </button>
+    <button class="tile t-near" data-go="near">
+      <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M24 5 44 41H4Z"/><path d="M24 19v10M24 35v.5"/></svg>
+      <span>Nearly fell<small>A near miss</small></span>
+    </button>
+    <button class="tile t-plain" data-view="log">
+      <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><rect x="8" y="5" width="32" height="38" rx="4"/><path d="M15 16h18M15 24h18M15 32h11"/></svg>
+      <span>My log<small>See past entries</small></span>
+    </button>
+    <button class="tile t-plain" data-view="send" style="grid-column:1/-1">
+      <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22 43 6 33 42l-9-14Z"/><path d="M24 28 43 6"/></svg>
+      <span>Send my log<small>Email or spreadsheet for NDIS, doctor or family</small></span>
+    </button>
+  </div>
+  <div class="stats">
+    <div class="stat"><b id="s-fall">0</b><span>falls in the last 30 days</span></div>
+    <div class="stat"><b id="s-near">0</b><span>near misses in the last 30 days</span></div>
+  </div>
+  <p class="sample" id="sampleNote" hidden>Showing sample entries so you can try it. <button id="clearSample">Clear sample entries</button></p>
+</section>
+
+<style>
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.back{min-height:60px;padding:0 20px;background:var(--card);border:2px solid var(--line);font-weight:700}
+.dots{display:flex;gap:8px}.dots i{width:14px;height:14px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--ink)}
+.kind{display:inline-block;font-size:17px;font-weight:700;padding:6px 14px;border-radius:99px;margin-bottom:10px}
+.k-fall{background:var(--fallbg);color:var(--fall)}.k-near{background:var(--nearbg);color:var(--near)}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.opt{background:var(--card);border:3px solid var(--line);padding:14px 16px;font-size:22px;font-weight:700;text-align:left;line-height:1.15}
+.opt.wide{grid-column:1/-1}
+.opt.sel{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.field{display:block;margin:16px 0}.field span{display:block;font-weight:700;margin-bottom:6px}
+.field input,.field textarea{width:100%;min-height:64px;padding:14px 16px;font-size:20px;border:3px solid var(--line);border-radius:16px;background:var(--card)}
+.field textarea{min-height:130px;resize:vertical}
+.next{width:100%;margin-top:22px;background:var(--ink);color:var(--bg);font-size:24px;font-weight:700}
+.next[disabled]{opacity:.35;cursor:default}
+.skip{width:100%;margin-top:10px;background:none;min-height:56px;text-decoration:underline;color:var(--soft)}
+@media(max-width:420px){.opts{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="view" id="v-ask">
+  <div class="bar"><button class="back" id="askBack">‹ Back</button><div class="dots" id="dots"></div></div>
+  <span class="kind" id="kindTag"></span>
+  <h2 id="qTitle"></h2>
+  <p class="sub" id="qHelp"></p>
+  <div id="qBody"></div>
+  <button class="next" id="qNext">Next</button>
+  <button class="skip" id="qSkip">Skip this question</button>
+</section>
+
+<style>
+.done{text-align:center;padding-top:30px}
+.done svg{width:120px;height:120px;color:var(--ok)}
+.done .next{margin-top:30px}
+.summary{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:16px 20px;text-align:left;margin-top:20px}
+.summary p{margin:4px 0}
+.hint{background:var(--fallbg);border-radius:16px;padding:14px 18px;text-align:left;margin-top:18px;font-size:18px}
+</style>
+<section class="view" id="v-done">
+  <div class="done">
+    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="20"/><path d="m15 25 6 6 12-13"/></svg>
+    <h2>Saved</h2>
+    <p class="sub">Thank you. It's in your log.</p>
+    <div class="summary" id="doneSum"></div>
+    <div class="hint" id="doneHint" hidden>If you are hurt or can't get up, call <b>000</b> for an ambulance.</div>
+    <button class="next" data-view="home">Back to start</button>
+  </div>
+</section>
+
+<style>
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.chip{min-height:52px;padding:0 18px;border-radius:99px;background:var(--card);border:2px solid var(--line);font-size:18px;font-weight:700}
+.chip.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.entries{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.entry{background:var(--card);border:2px solid var(--line);border-left:10px solid var(--fall);border-radius:18px;padding:14px 16px}
+.entry.near{border-left-color:var(--near)}
+.entry h3{margin:0;font-size:21px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.entry h3 em{font-style:normal;color:var(--soft);font-weight:400;white-space:nowrap}
+.entry p{margin:6px 0 0;font-size:18px}
+.del{min-height:44px;margin-top:10px;padding:0 14px;border-radius:12px;background:none;border:2px solid var(--line);font-size:16px;color:var(--soft)}
+.del.arm{border-color:var(--fall);color:var(--fall);font-weight:700}
+.empty{background:var(--card);border:2px dashed var(--line);border-radius:18px;padding:30px;text-align:center;color:var(--soft)}
+</style>
+<section class="view" id="v-log">
+  <div class="bar"><button class="back" data-view="home">‹ Back</button></div>
+  <h2>My log</h2>
+  <p class="sub" id="logCount"></p>
+  <div class="filters" id="logFilter"></div>
+  <ul class="entries" id="entries"></ul>
+</section>
+
+<style>
+.range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.range .chip{border-radius:16px;min-height:64px}
+.big{width:100%;display:flex;align-items:center;gap:16px;padding:16px 20px;margin-top:12px;text-align:left;font-size:22px;font-weight:700;background:var(--card);border:3px solid var(--line)}
+.big svg{width:40px;height:40px;flex:none}
+.big small{display:block;font-weight:400;font-size:16px;color:var(--soft)}
+.big.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}.big.primary small{color:inherit;opacity:.8}
+.msg{margin-top:14px;padding:12px 16px;border-radius:14px;background:var(--card);border:2px solid var(--ok);font-size:18px}
+.msg:empty{display:none}
+.preview{margin-top:24px;overflow-x:auto;border:2px solid var(--line);border-radius:16px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{white-space:nowrap}td.n{white-space:nowrap}
+.mailto{font-size:15px;color:var(--soft);margin-top:8px;overflow-wrap:anywhere}
+</style>
+<section class="view" id="v-send">
+  <div class="bar"><button class="back" data-view="home">‹ Back</button></div>
+  <h2>Send my log</h2>
+  <p class="sub">Choose how far back to include.</p>
+  <div class="range" id="range"></div>
+  <p id="rangeSum" style="margin:0 0 6px;font-weight:700"></p>
+  <label class="field"><span>Send to (email)</span><input type="email" id="emailTo" placeholder="e.g. support coordinator or family" autocomplete="email"></label>
+  <a class="big primary" id="emailBtn" href="#" style="text-decoration:none">
+    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"><rect x="4" y="10" width="40" height="28" rx="4"/><path d="m5 12 19 15 19-15"/></svg>
+    <span>Email it<small>Opens your email with the log written in</small></span></a>
+  <p class="mailto" id="mailNote"></p>
+  <button class="big" id="dlBtn">
+    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="36" height="36" rx="4"/><path d="M6 18h36M6 30h36M20 6v36"/></svg>
+    <span>Save as spreadsheet<small>A .csv file that opens in Excel or Google Sheets</small></span></button>
+  <button class="big" id="copyBtn">
+    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"><rect x="14" y="14" width="28" height="28" rx="4"/><path d="M34 14V8a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v24a2 2 0 0 0 2 2h6"/></svg>
+    <span>Copy the log<small>Paste it into a message or document</small></span></button>
+  <div class="msg" id="sendMsg" role="status"></div>
+  <div class="preview"><table><thead><tr><th>Date</th><th>Time</th><th>Type</th><th>Where</th><th>Why</th><th>Injury</th><th>Help to get up</th><th>Notes</th></tr></thead><tbody id="prev"></tbody></table></div>
+</section>
+
+</div>
+<script>
+{
+const KEY='fall-log-v1';
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const dKey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const tKey=d=>`${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const fmtDate=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short',year:'numeric'})};
+const fmtTime=t=>{const[h,m]=t.split(':').map(Number);return new Date(2000,0,1,h,m).toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'})};
+const when=e=>new Date(e.date+'T'+e.time);
+
+let store={entries:[],sample:false,email:''};
+function load(){try{const r=localStorage.getItem(KEY);if(r){store=JSON.parse(r);return}}catch(e){}seed()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}}
+function seed(){
+  const now=new Date(),mk=(days,time,o)=>{const d=new Date(now);d.setDate(d.getDate()-days);return{id:Math.random().toString(36).slice(2),date:dKey(d),time,...o}};
+  store={sample:true,email:'',entries:[
+    mk(2,'07:15',{type:'Fall',where:'Bathroom',why:'Slipped',hurt:'Bruise or sore',help:'Yes',notes:'Wet floor after shower'}),
+    mk(5,'15:40',{type:'Near miss',where:'Kitchen',why:'Felt dizzy',hurt:'Not hurt',help:'',notes:'Held onto bench'}),
+    mk(9,'22:05',{type:'Fall',where:'Bedroom',why:'Getting up',hurt:'Not hurt',help:'No',notes:'Getting up to the toilet at night'}),
+    mk(16,'11:30',{type:'Near miss',where:'Outside',why:'Tripped',hurt:'Not hurt',help:'',notes:'Uneven path at front'}),
+    mk(23,'18:10',{type:'Fall',where:'Lounge room',why:'Legs gave way',hurt:'Hurt – saw doctor',help:'Yes',notes:'Neighbour helped me up'}),
+    mk(41,'09:00',{type:'Fall',where:'Stairs / steps',why:'Lost balance',hurt:'Bruise or sore',help:'No',notes:''})
+  ]};
+}
+
+/* ---------- navigation ---------- */
+function show(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));scrollTo(0,0);
+  if(v==='home')renderHome();if(v==='log')renderLog();if(v==='send')renderSend()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b){e.preventDefault();show(b.dataset.view)}
+  const g=e.target.closest('[data-go]');if(g)startAsk(g.dataset.go==='fall'?'Fall':'Near miss')});
+
+/* ---------- home ---------- */
+function within(days){const c=new Date();c.setHours(0,0,0,0);c.setDate(c.getDate()-days+1);return store.entries.filter(e=>days===0||when(e)>=c)}
+function renderHome(){
+  $('#today').textContent=new Date().toLocaleDateString('en-AU',{weekday:'long',day:'numeric',month:'long'});
+  const r=within(30);$('#s-fall').textContent=r.filter(e=>e.type==='Fall').length;$('#s-near').textContent=r.filter(e=>e.type!=='Fall').length;
+  $('#sampleNote').hidden=!store.sample;
+}
+$('#clearSample').onclick=()=>{store.entries=[];store.sample=false;save();renderHome()};
+
+/* ---------- questions ---------- */
+const Q=[
+ {k:'when',t:'When did it happen?',h:'Tap one.',type:'when'},
+ {k:'where',t:'Where were you?',opts:['Bedroom','Bathroom','Toilet','Kitchen','Lounge room','Stairs / steps','Outside','Out and about']},
+ {k:'why',t:'What happened?',h:'Pick the closest one.',opts:['Tripped','Slipped','Lost balance','Felt dizzy','Legs gave way','Getting up','Reaching or bending','Not sure']},
+ {k:'hurt',t:'Were you hurt?',opts:['Not hurt','Bruise or sore','Cut or bleeding','Hurt – saw doctor','Went to hospital'],fallOnly:true},
+ {k:'help',t:'Did you need help to get up?',opts:['No','Yes'],fallOnly:true},
+ {k:'notes',t:'Anything else?',h:'Optional. A few words is fine.',type:'notes'}
+];
+let ask=null;
+function steps(){return Q.filter(q=>!(q.fallOnly&&ask.type!=='Fall'))}
+function startAsk(type){const n=new Date();ask={type,step:0,a:{whenMode:'now',date:dKey(n),time:tKey(n)}};show('ask');renderQ()}
+function renderQ(){
+  const S=steps(),q=S[ask.step];
+  $('#dots').innerHTML=S.map((_,i)=>`<i class="${i<=ask.step?'on':''}"></i>`).join('');
+  $('#kindTag').textContent=ask.type==='Fall'?'Recording a fall':'Recording a near miss';
+  $('#kindTag').className='kind '+(ask.type==='Fall'?'k-fall':'k-near');
+  $('#qTitle').textContent=q.t;$('#qHelp').textContent=q.h||'';
+  const a=ask.a;let h='';
+  if(q.type==='when'){
+    h=`<div class="opts">${[['now','Just now'],['earlier','Earlier today'],['yday','Yesterday'],['pick','Another day']].map(([v,l])=>`<button class="opt ${a.whenMode===v?'sel':''}" data-when="${v}">${l}</button>`).join('')}</div>`;
+    if(a.whenMode!=='now')h+=`<div class="opts" style="margin-top:6px">${a.whenMode==='pick'?`<label class="field wide" style="grid-column:1/-1"><span>Date</span><input type="date" id="fDate" value="${a.date}" max="${dKey(new Date())}"></label>`:''}<label class="field wide" style="grid-column:1/-1"><span>About what time?</span><input type="time" id="fTime" value="${a.time}"></label></div>`;
+  }else if(q.type==='notes'){
+    h=`<label class="field"><span class="sr" hidden>Notes</span><textarea id="fNotes" placeholder="e.g. wet floor, new shoes, felt unwell">${esc(a.notes||'')}</textarea></label>`;
+  }else{
+    h=`<div class="opts">${q.opts.map((o,i)=>`<button class="opt ${q.opts.length%2&&i===q.opts.length-1?'wide':''} ${a[q.k]===o?'sel':''}" data-opt="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
+  }
+  $('#qBody').innerHTML=h;
+  const last=ask.step===S.length-1;
+  $('#qNext').textContent=last?'Save':'Next';
+  $('#qNext').disabled=!(q.type||a[q.k]);
+  $('#qSkip').hidden=q.type==='when'||last;
+}
+$('#qBody').addEventListener('click',e=>{
+  const w=e.target.closest('[data-when]');
+  if(w){const m=w.dataset.when,d=new Date();ask.a.whenMode=m;
+    if(m==='now'||m==='earlier'){ask.a.date=dKey(d);ask.a.time=tKey(d)}
+    if(m==='yday'){d.setDate(d.getDate()-1);ask.a.date=dKey(d);ask.a.time='12:00'}
+    renderQ();return}
+  const o=e.target.closest('[data-opt]');
+  if(o){const q=steps()[ask.step];ask.a[q.k]=o.dataset.opt;renderQ();setTimeout(next,220)}
+});
+$('#qBody').addEventListener('input',e=>{if(e.target.id==='fDate')ask.a.date=e.target.value;if(e.target.id==='fTime')ask.a.time=e.target.value;if(e.target.id==='fNotes')ask.a.notes=e.target.value});
+function next(){const S=steps();if(ask.step<S.length-1){ask.step++;renderQ()}else finish()}
+$('#qNext').onclick=next;$('#qSkip').onclick=()=>{ask.step++;renderQ()};
+$('#askBack').onclick=()=>{if(ask.step>0){ask.step--;renderQ()}else show('home')};
+function finish(){
+  const a=ask.a;if(a.whenMode==='now'){const d=new Date();a.date=dKey(d);a.time=tKey(d)}
+  const e={id:Date.now().toString(36),date:a.date||dKey(new Date()),time:a.time||'12:00',type:ask.type,where:a.where||'',why:a.why||'',hurt:ask.type==='Fall'?(a.hurt||''):'',help:ask.type==='Fall'?(a.help||''):'',notes:(a.notes||'').trim()};
+  store.entries.push(e);save();
+  $('#doneSum').innerHTML=`<p><b>${esc(e.type)}</b> · ${esc(fmtDate(e.date))}, ${esc(fmtTime(e.time))}</p>${[e.where,e.why,e.hurt].filter(Boolean).map(x=>`<p>${esc(x)}</p>`).join('')}`;
+  $('#doneHint').hidden=!(e.type==='Fall'&&/hospital|doctor|Cut/.test(e.hurt));
+  show('done');
+}
+
+/* ---------- log ---------- */
+let logF='All';
+function sorted(list){return[...list].sort((a,b)=>when(b)-when(a))}
+function renderLog(){
+  const fs=['All','Falls','Near misses'];
+  $('#logFilter').innerHTML=fs.map(f=>`<button class="chip ${f===logF?'sel':''}" data-f="${f}">${f}</button>`).join('');
+  const list=sorted(store.entries).filter(e=>logF==='All'||(logF==='Falls')===(e.type==='Fall'));
+  $('#logCount').textContent=`${store.entries.filter(e=>e.type==='Fall').length} falls and ${store.entries.filter(e=>e.type!=='Fall').length} near misses recorded.`;
+  $('#entries').innerHTML=list.length?list.map(e=>`<li class="entry ${e.type==='Fall'?'':'near'}"><h3>${esc(e.type)} <em>${esc(fmtDate(e.date))} · ${esc(fmtTime(e.time))}</em></h3>
+   <p>${esc([e.where,e.why].filter(Boolean).join(' · ')||'No details')}</p>${e.hurt?`<p>${esc(e.hurt)}${e.help==='Yes'?' · needed help to get up':''}</p>`:''}${e.notes?`<p><i>${esc(e.notes)}</i></p>`:''}
+   <button class="del" data-del="${esc(e.id)}">Delete</button></li>`).join(''):`<li class="empty">Nothing here yet.</li>`;
+}
+$('#logFilter').onclick=e=>{const b=e.target.closest('[data-f]');if(b){logF=b.dataset.f;renderLog()}};
+$('#entries').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tap again to delete';setTimeout(()=>{b.classList.remove('arm');b.textContent='Delete'},4000);return}
+  store.entries=store.entries.filter(x=>x.id!==b.dataset.del);save();renderLog()};
+
+/* ---------- send / export ---------- */
+const RANGES=[['Last 30 days',30],['Last 3 months',91],['Last 6 months',182],['Everything',0]];
+let rng=91;
+const cols=['Date','Time','Type','Where','What happened','Injury','Needed help to get up','Notes'];
+const row=e=>[e.date,e.time,e.type,e.where,e.why,e.hurt,e.help,e.notes];
+const rangeLabel=()=>RANGES.find(r=>r[1]===rng)[0].toLowerCase();
+function csv(list){const q=v=>/[",\n]/.test(v)?`"${String(v).replace(/"/g,'""')}"`:String(v??'');return[cols,...list.map(row)].map(r=>r.map(q).join(',')).join('\r\n')}
+function text(list){
+  const f=list.filter(e=>e.type==='Fall').length,n=list.length-f;
+  return `Falls and near misses log (${rangeLabel()})\n${f} falls, ${n} near misses\n\n`+
+   [...list].reverse().map(e=>`${fmtDate(e.date)} ${fmtTime(e.time)} – ${e.type}: ${[e.where,e.why,e.hurt,e.help==='Yes'?'needed help to get up':''].filter(Boolean).join(', ')}${e.notes?` (${e.notes})`:''}`).join('\n');
+}
+function renderSend(){
+  $('#range').innerHTML=RANGES.map(([l,d])=>`<button class="chip ${d===rng?'sel':''}" data-r="${d}">${l}</button>`).join('');
+  const list=sorted(within(rng)),f=list.filter(e=>e.type==='Fall').length;
+  $('#rangeSum').textContent=`${f} falls and ${list.length-f} near misses in ${rangeLabel()}.`;
+  $('#emailTo').value=store.email||'';
+  $('#prev').innerHTML=list.length?list.map(e=>`<tr>${row(e).map((v,i)=>`<td class="${i<2?'n':''}">${esc(i===0?fmtDate(v):i===1?fmtTime(v):v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="8">No entries in this period.</td></tr>`;
+  updMail();$('#sendMsg').textContent='';
+}
+function updMail(){
+  const list=sorted(within(rng));let body=text(list);
+  if(body.length>1600)body=body.slice(0,1600)+'\n…(list shortened – full log attached as spreadsheet)';
+  const to=$('#emailTo').value.trim();
+  $('#emailBtn').href=`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent('Falls log – '+rangeLabel())}&body=${encodeURIComponent(body)}`;
+  $('#mailNote').textContent=to?`If your email doesn't open, use "Copy the log" and paste it into an email to ${to}.`:`If your email doesn't open, use "Copy the log" and paste it into an email.`;
+}
+$('#range').onclick=e=>{const b=e.target.closest('[data-r]');if(b){rng=+b.dataset.r;renderSend()}};
+$('#emailTo').addEventListener('input',e=>{store.email=e.target.value.trim();save();updMail()});
+$('#copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(text(sorted(within(rng))));$('#sendMsg').textContent='Copied. Now paste it into an email or message.'}catch(e){$('#sendMsg').textContent="Couldn't copy here. Try the spreadsheet or email button."}};
+let dl=null;
+$('#dlBtn').onclick=async()=>{
+  const name=`falls-log-${dKey(new Date())}.csv`;
+  if(!dl){$('#sendMsg').textContent='Saving spreadsheets is not available in this view. Try "Copy the log" instead.';return}
+  try{await dl.save({filename:name,data:csv(sorted(within(rng)))});$('#sendMsg').textContent=`Saved ${name}. You can attach it to an email.`}
+  catch(e){$('#sendMsg').textContent="The spreadsheet wasn't saved. You can try again."}
+};
+try{window.claude?.use?.('downloads').then(d=>{dl=d}).catch(()=>{})}catch(e){}
+
+load();renderHome();
+}
+</script>
+</body>
+</html>

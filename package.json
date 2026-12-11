@@ -1,0 +1,32 @@
+{
+  "name": "fall-log",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Falls and near-miss log: a large-button app for recording falls, for NDIS, GP and OT reports.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "test": "vitest run",
+    "test:tz": "TZ=UTC vitest run && TZ=America/Los_Angeles vitest run && TZ=Asia/Kolkata vitest run",
+    "test:e2e": "playwright test --trace off",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "dexie": "^4.4.7",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^6.3.1",
+    "fake-indexeddb": "^6.2.9",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}
