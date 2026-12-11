@@ -1,0 +1,131 @@
+name: Build Android app
+
+# Builds the Android app (APK) from the same web app, and publishes a GitHub Release
+# whenever android/VERSION is raised. Parents/family install from:
+# https://github.com/benm5-product/fall-log/releases/latest/download/fall-log.apk
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'android/**'
+      - 'scripts/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.json'
+      - 'vite.config.ts'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write   # to publish the Release with the APK attached
+
+env:
+  # The Fall log release key. Android only installs an update signed with the same key,
+  # so the build stops if the keystore in the secrets is a different one.
+  EXPECTED_SHA256: 'AB:8D:7B:71:EC:76:8D:C5:58:0A:4A:AF:0E:F9:D8:AD:98:BF:7E:CB:0F:29:FE:AA:AC:88:A7:3B:D1:33:0F:6D'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Install
+        run: npm ci
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build the web app into the Android project
+        run: npm run build:native && npx cap sync android
+
+      - name: Are the signing secrets set?
+        id: secrets
+        env:
+          KS_B64: ${{ secrets.FALL_LOG_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.FALL_LOG_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.FALL_LOG_KEY_ALIAS }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ] && [ -n "$KS_ALIAS" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Signing secrets are not set yet (FALL_LOG_KEYSTORE_BASE64, FALL_LOG_KEYSTORE_PASSWORD, FALL_LOG_KEY_ALIAS), so only a test build was made and nothing was published. See README.md, 'Android signing'."
+          fi
+
+      - name: Test build only (no signing secrets yet)
+        if: steps.secrets.outputs.ready != 'true'
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Restore keystore and check it is the Fall log key
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          KS_B64: ${{ secrets.FALL_LOG_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.FALL_LOG_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.FALL_LOG_KEY_ALIAS }}
+        run: |
+          echo "$KS_B64" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/fall-log-release.jks"
+          got="$(keytool -list -v -keystore "$RUNNER_TEMP/fall-log-release.jks" -storepass "$KS_PASS" -alias "$KS_ALIAS" | sed -n 's/^[[:space:]]*SHA256: //p' | tr -d '[:space:]')"
+          if [ "$got" != "$EXPECTED_SHA256" ]; then
+            echo "::error::The keystore in the secrets isn't the Fall log key (SHA-256 '${got:-unreadable}'). Check the secrets against keystore-base64.txt and keystore-passwords.txt."
+            exit 1
+          fi
+          echo "Keystore matches the Fall log key."
+
+      - name: Build signed release APK
+        if: steps.secrets.outputs.ready == 'true'
+        working-directory: android
+        env:
+          FALL_LOG_KEYSTORE_FILE: ${{ runner.temp }}/fall-log-release.jks
+          FALL_LOG_KEYSTORE_PASSWORD: ${{ secrets.FALL_LOG_KEYSTORE_PASSWORD }}
+          FALL_LOG_KEY_ALIAS: ${{ secrets.FALL_LOG_KEY_ALIAS }}
+          FALL_LOG_KEY_PASSWORD: ${{ secrets.FALL_LOG_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Name the APK
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          v="$(tr -d '[:space:]' < android/VERSION)"
+          cp android/app/build/outputs/apk/release/app-release.apk "fall-log-$v.apk"
+          cp "fall-log-$v.apk" fall-log.apk
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          rm -f "$RUNNER_TEMP/fall-log-release.jks"
+
+      - name: Upload APK (download it from this run's Summary page)
+        if: steps.secrets.outputs.ready == 'true'
+        uses: actions/upload-artifact@v5
+        with:
+          name: fall-log-${{ env.VERSION }}
+          path: fall-log-${{ env.VERSION }}.apk
+          if-no-files-found: error
+
+      # Each release carries the APK twice: fall-log-<version>.apk, and fall-log.apk so that
+      # .../releases/latest/download/fall-log.apk always gives the newest version.
+      - name: Publish a GitHub Release for a new version
+        if: steps.secrets.outputs.ready == 'true' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::notice::Release $tag already exists, so nothing new was published. Raise android/VERSION to send an update to Android phones."
+            exit 0
+          fi
+          gh release create "$tag" "fall-log-$VERSION.apk" fall-log.apk --target "$GITHUB_SHA" --latest \
+            --title "Fall log $VERSION" \
+            --notes "Install or update: on the Android phone, download fall-log.apk and open it. Updates install over the top and keep every entry."

@@ -20,6 +20,12 @@ in plain English and tell me what to test on a phone.
 - `src/ui/` screens. `src/styles/app.css` colours and sizes.
 - Hosted on GitHub Pages at https://benm5-product.github.io/fall-log/ (Vite
   `base: '/fall-log/'`). Pushing to `main` tests and publishes it.
+- Offline: `scripts/sw-plugin.ts` writes `dist/sw.js` listing every built file.
+- Android/iOS: Capacitor (`android/`, `ios/`, `capacitor.config.json`), built
+  from `vite build --mode native` (`dist-native/`, base `./`). Android-only code
+  is behind `isNative()` and dynamic imports, never loaded on the web.
+  `.github/workflows/build-apk.yml` builds the signed APK and publishes a
+  Release when `android/VERSION` is new.
 
 ## Rules
 - Dates: when something happened is stored as wall-clock `occurredDate`
@@ -36,4 +42,8 @@ in plain English and tell me what to test on a phone.
   no time limits (two-tap actions don't time out), respect reduced motion.
 - Plain, kind wording. Australian formats (en-AU, day/month/year, am/pm).
 - Keep dependencies minimal.
+- Raise `android/VERSION` whenever the app changes, so Android gets the update.
+  Never change the package id `au.falllog.app` or the signing key. Never commit
+  `keystore/` or `*.jks`.
+- The app must work fully offline; the Android app has no internet permission.
 - Before pushing: `npm run typecheck && npm test && npm run test:tz && npm run test:e2e`.

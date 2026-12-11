@@ -11,9 +11,17 @@
     "test": "vitest run",
     "test:tz": "TZ=UTC vitest run && TZ=America/Los_Angeles vitest run && TZ=Asia/Kolkata vitest run",
     "test:e2e": "playwright test --trace off",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:native": "tsc --noEmit && vite build --mode native",
+    "cap:sync": "npm run build:native && cap sync",
+    "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/filesystem": "^8.1.6",
+    "@capacitor/ios": "^8.6.3",
+    "@capacitor/share": "^8.0.3",
     "@pdf-lib/fontkit": "^1.1.1",
     "dexie": "^4.4.7",
     "pdf-lib": "^1.17.1",
@@ -21,6 +29,7 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
     "@playwright/test": "1.63.0",
     "@types/node": "^22.20.8",
     "@types/react": "^18.3.32",

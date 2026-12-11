@@ -1,0 +1,87 @@
+apply plugin: 'com.android.application'
+
+// Version comes from android/VERSION (e.g. 1.2.3 -> versionCode 10203). Raise it for every
+// release: Android only installs an update with a higher number.
+def appVersion = rootProject.file('VERSION').text.trim()
+def (vMajor, vMinor, vPatch) = appVersion.tokenize('.').collect { it as int }
+if ([vMajor, vMinor, vPatch].any { it < 0 || it > 99 }) throw new GradleException("android/VERSION parts must be 0-99: ${appVersion}")
+
+// Release signing: android/keystore.properties on a computer, or FALL_LOG_* environment
+// variables on GitHub. Every release MUST use the same key, or phones can't install updates.
+def ksProps = new Properties()
+def ksPropsFile = rootProject.file('keystore.properties')
+if (ksPropsFile.exists()) ksPropsFile.withInputStream { ksProps.load(it) }
+def signingValue = { String prop, String env -> ksProps.getProperty(prop) ?: System.getenv(env) }
+def ksFile = signingValue('storeFile', 'FALL_LOG_KEYSTORE_FILE')
+def hasSigning = ksFile && signingValue('storePassword', 'FALL_LOG_KEYSTORE_PASSWORD') && signingValue('keyAlias', 'FALL_LOG_KEY_ALIAS')
+
+android {
+    namespace = "au.falllog.app"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "au.falllog.app"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode vMajor * 10000 + vMinor * 100 + vPatch
+        versionName appVersion
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        release {
+            if (hasSigning) {
+                storeFile rootProject.file(ksFile)
+                storePassword signingValue('storePassword', 'FALL_LOG_KEYSTORE_PASSWORD')
+                keyAlias signingValue('keyAlias', 'FALL_LOG_KEY_ALIAS')
+                keyPassword signingValue('keyPassword', 'FALL_LOG_KEY_PASSWORD') ?: signingValue('storePassword', 'FALL_LOG_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig hasSigning ? signingConfigs.release : null
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+// Refuse to produce an unsigned release APK: it couldn't be installed as an update.
+gradle.taskGraph.whenReady { graph ->
+    if (!hasSigning && graph.allTasks.any { it.name.toLowerCase().contains('release') && it.project == project }) {
+        throw new GradleException('Release signing is not set up. Create android/keystore.properties or set the FALL_LOG_KEYSTORE_* environment variables.')
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

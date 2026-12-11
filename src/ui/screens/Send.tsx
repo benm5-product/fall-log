@@ -5,7 +5,7 @@ import { chronological, entryRow, toCsv } from '../../core/csv';
 import { RANGE_OPTIONS, type RangePreset, inRange, rangeDates, resolveRange } from '../../core/range';
 import { countByKind, countsText } from '../../core/summary';
 import { mailBody, reportTitle, shareSummary, toText } from '../../core/text';
-import { canShareFiles, copyText, downloadFile, mailtoHref, shareFiles } from '../../platform/share';
+import { canShareFiles, copyText, mailtoHref, saveFile, shareFiles } from '../../platform/share';
 import { useFocusHeading } from '../useFocusHeading';
 
 interface Props {
@@ -87,15 +87,15 @@ export function Send({ entries, name: savedName, onName, sendTo, onSendTo, onBac
     else setMsg({ text: "That didn't work. Try “Write an email” or “Copy the log” instead.", bad: true });
   }
 
-  function onDownloadPdf() {
-    if (!pdfReady) return;
-    setMsg(downloadFile(pdfReady) ? { text: `Saved ${pdfReady.name}.` } : { text: "The report wasn't saved. Try “Share” instead.", bad: true });
+  async function save(f: File, what: string, extra = '') {
+    const r = await saveFile(f);
+    if (r === 'saved') setMsg({ text: `Saved ${f.name}.${extra}` });
+    else if (r === 'shared') setMsg({ text: 'Done.' });
+    else if (r === 'cancelled') setMsg(null);
+    else setMsg({ text: `The ${what} wasn't saved. Try “Share” instead.`, bad: true });
   }
-
-  function onDownload() {
-    const f = csvFile();
-    setMsg(downloadFile(f) ? { text: `Saved ${f.name}. You can attach it to an email.` } : { text: "The spreadsheet wasn't saved. Try “Share” instead.", bad: true });
-  }
+  const onDownloadPdf = () => { if (pdfReady) void save(pdfReady, 'report'); };
+  const onDownload = () => void save(csvFile(), 'spreadsheet', ' You can attach it to an email.');
 
   async function onCopy() {
     const ok = await copyText(toText(list, range, name));
