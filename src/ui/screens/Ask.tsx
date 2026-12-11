@@ -4,7 +4,7 @@ import { INJURY_OPTIONS } from '../../core/entry';
 import { APP_TIME_ZONE, addDays, isDateStr, isTimeStr, nowIn } from '../../core/dates';
 import { useFocusHeading } from '../useFocusHeading';
 
-type StepKey = 'when' | 'where' | 'what' | 'injury' | 'help' | 'notes';
+type StepKey = 'kind' | 'when' | 'where' | 'what' | 'injury' | 'help' | 'notes';
 
 interface Answers {
   whenChoice: WhenChoice;
@@ -69,9 +69,14 @@ export function whenProblem(a: Pick<Answers, 'whenChoice' | 'date' | 'time'>, no
   return '';
 }
 
-export function Ask({ kind, initial, locations, causes, onCancel, onSave, registerBack }: Props) {
+export function Ask({ kind: startKind, initial, locations, causes, onCancel, onSave, registerBack }: Props) {
+  const [kind, setKind] = useState<Kind>(startKind);
   const fall = kind === 'fall';
-  const steps = useMemo<StepKey[]>(() => (fall ? ['when', 'where', 'what', 'injury', 'help', 'notes'] : ['when', 'where', 'what', 'notes']), [fall]);
+  const editing = !!initial;
+  const steps = useMemo<StepKey[]>(() => {
+    const s: StepKey[] = fall ? ['when', 'where', 'what', 'injury', 'help', 'notes'] : ['when', 'where', 'what', 'notes'];
+    return editing ? ['kind', ...s] : s;
+  }, [fall, editing]);
   const [step, setStep] = useState(0);
   const [a, setA] = useState<Answers>(() => startAnswers(initial));
   const [saving, setSaving] = useState(false);
@@ -157,6 +162,7 @@ export function Ask({ kind, initial, locations, causes, onCancel, onSave, regist
 
   const problem = key === 'when' ? whenProblem(a) : '';
   const answered: Record<StepKey, boolean> = {
+    kind: true,
     when: !problem,
     where: a.location !== null,
     what: a.cause !== null,
@@ -166,6 +172,7 @@ export function Ask({ kind, initial, locations, causes, onCancel, onSave, regist
   };
 
   const title: Record<StepKey, string> = {
+    kind: 'Was it a fall or a near miss?',
     when: 'When did it happen?',
     where: 'Where were you?',
     what: 'What happened?',
@@ -200,7 +207,12 @@ export function Ask({ kind, initial, locations, causes, onCancel, onSave, regist
   }
 
   let body: React.ReactNode = null;
-  if (key === 'when') {
+  if (key === 'kind') {
+    body = optionButtons<Kind>([{ value: 'fall', label: 'A fall' }, { value: 'near_miss', label: 'A near miss' }], kind, (v) => {
+      setKind(v);
+      choose({});
+    });
+  } else if (key === 'when') {
     const today = nowIn().date;
     body = (
       <>
@@ -261,7 +273,7 @@ export function Ask({ kind, initial, locations, causes, onCancel, onSave, regist
         {last ? (saving ? 'Saving…' : 'Save') : 'Next'}
       </button>
       {saveError && <p className="err" role="alert">{saveError}</p>}
-      {key !== 'when' && !last && (
+      {key !== 'when' && key !== 'kind' && !last && (
         <button
           type="button"
           className="skip"

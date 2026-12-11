@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Entry, Kind } from '../core/entry';
+import type { KindFilter } from '../core/summary';
 import { entriesRepo, requestPersistentStorage } from '../data/entriesRepo';
 import { DEFAULT_SETTINGS, getSettings, type Settings } from '../data/settings';
 import { useLive } from '../data/useLive';
 import { Ask } from './screens/Ask';
 import { Done } from './screens/Done';
 import { Home } from './screens/Home';
+import { Log } from './screens/Log';
 import { Soon } from './screens/Soon';
 
 type Screen =
   | { name: 'home' }
   | { name: 'ask'; kind: Kind; run: number }
   | { name: 'done'; entry: Entry }
-  | { name: 'log' }
+  | { name: 'log'; notice?: string; run?: number }
+  | { name: 'edit'; entry: Entry; run: number }
   | { name: 'send' };
 
 export function App() {
@@ -21,6 +24,9 @@ export function App() {
   const settings = useLive<Settings>(() => getSettings()) ?? DEFAULT_SETTINGS;
   const backHandler = useRef<(() => boolean) | null>(null);
   const run = useRef(0);
+  const [logFilter, setLogFilter] = useState<KindFilter>('all');
+  const current = useRef<Screen>(screen);
+  current.current = screen;
 
   useEffect(() => {
     document.documentElement.dataset.text = settings.textSize;
@@ -44,6 +50,12 @@ export function App() {
     const onPop = () => {
       if (backHandler.current?.()) {
         history.pushState({ inApp: true }, '');
+        return;
+      }
+      // Back from changing an entry returns to the log; everything else returns Home.
+      if (current.current.name === 'edit') {
+        history.pushState({ inApp: true }, '');
+        setScreen({ name: 'log', run: ++run.current });
         return;
       }
       setScreen({ name: 'home' });
@@ -85,7 +97,34 @@ export function App() {
         />
       )}
       {screen.name === 'done' && <Done entry={screen.entry} onHome={home} />}
-      {screen.name === 'log' && <Soon title="My log" onBack={home} />}
+      {screen.name === 'log' && (
+        <Log
+          key={screen.run}
+          entries={entries}
+          filter={logFilter}
+          onFilter={setLogFilter}
+          onBack={home}
+          notice={screen.notice}
+          onChange={(entry) => setScreen({ name: 'edit', entry, run: ++run.current })}
+          onDelete={(ids) => (ids.length === 1 ? entriesRepo.softDelete(ids[0]) : entriesRepo.softDeleteMany(ids))}
+          onUndo={(ids) => (ids.length === 1 ? entriesRepo.restore(ids[0]) : entriesRepo.restoreMany(ids))}
+        />
+      )}
+      {screen.name === 'edit' && (
+        <Ask
+          key={screen.run}
+          kind={screen.entry.kind}
+          initial={screen.entry}
+          locations={settings.locations}
+          causes={settings.causes}
+          registerBack={registerBack}
+          onCancel={() => setScreen({ name: 'log', run: ++run.current })}
+          onSave={async (input) => {
+            await entriesRepo.update(screen.entry.id, input);
+            setScreen({ name: 'log', notice: 'Changes saved.', run: ++run.current });
+          }}
+        />
+      )}
       {screen.name === 'send' && <Soon title="Send my log" onBack={home} />}
     </main>
   );

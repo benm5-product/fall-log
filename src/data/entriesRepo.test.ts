@@ -90,3 +90,15 @@ describe('entriesRepo', () => {
     expect(await repo.list()).toHaveLength(1);
   });
 });
+
+describe('delete all', () => {
+  it('soft-deletes many at once and restores them all', async () => {
+    const { repo } = fresh();
+    const a = await repo.create(input());
+    const b = await repo.create(input({ kind: 'near_miss' }));
+    await repo.softDeleteMany([a.id, b.id]);
+    expect(await repo.list()).toHaveLength(0);
+    await repo.restoreMany([a.id, b.id]);
+    expect(await repo.list()).toHaveLength(2);
+  });
+});

@@ -101,6 +101,21 @@ export function createEntriesRepo(db: FallLogDB = defaultDb, storage: Storage | 
       await db.entries.update(id, { deletedAt: null, updatedAt: new Date().toISOString(), dirty: 1 });
     },
 
+    /** Soft-deletes several entries at once (e.g. "Delete all"). */
+    async softDeleteMany(ids: string[]): Promise<void> {
+      const now = new Date().toISOString();
+      await db.transaction('rw', db.entries, async () => {
+        for (const id of ids) await db.entries.update(id, { deletedAt: now, updatedAt: now, dirty: 1 });
+      });
+    },
+
+    async restoreMany(ids: string[]): Promise<void> {
+      const now = new Date().toISOString();
+      await db.transaction('rw', db.entries, async () => {
+        for (const id of ids) await db.entries.update(id, { deletedAt: null, updatedAt: now, dirty: 1 });
+      });
+    },
+
     /** Live (not deleted) entries, newest first, plus anything still waiting in localStorage. */
     async list(): Promise<Entry[]> {
       const rows = await db.entries.toArray();
