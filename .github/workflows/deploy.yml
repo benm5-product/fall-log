@@ -28,8 +28,8 @@ jobs:
       - name: Unit tests (in four time zones)
         run: npm test && npm run test:tz
       - name: Install browser
-        run: npx playwright install --with-deps chromium
-      - name: End-to-end tests (iPhone width, light and dark)
+        run: npx playwright install --with-deps chromium webkit
+      - name: End-to-end tests (Chrome at iPhone width, and Safari engine as on an iPhone)
         run: npm run test:e2e
         env:
           CI: 'true'

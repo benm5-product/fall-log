@@ -9,6 +9,12 @@ export default defineConfig({
     timezoneId: 'America/Los_Angeles',
     locale: 'en-AU',
   },
-  projects: [{ name: 'iphone-width', use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true } }],
+  projects: [
+    { name: 'iphone-width', use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true } },
+    // Safari's engine, as on an iPhone. Runs on GitHub (this browser can't be downloaded everywhere).
+    ...(process.env.CI || process.env.WEBKIT
+      ? [{ name: 'iphone-safari', use: { ...devices['iPhone 13'], timezoneId: 'America/Los_Angeles', locale: 'en-AU' } }]
+      : []),
+  ],
   webServer: { command: 'npm run build && npm run preview', url: 'http://localhost:4173/fall-log/', reuseExistingServer: !process.env.CI, timeout: 120_000 },
 });
