@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { PDFDocument } from 'pdf-lib';
 
 const SYDNEY_9AM = new Date('2026-12-10T22:05:00Z'); // Fri 11 Dec 2026, 9:05 am Sydney
 
@@ -76,9 +77,12 @@ test('Everything includes older entries; Share attaches the spreadsheet', async 
   expect(shared).toHaveLength(1);
   expect(shared[0].title).toBe('Falls and near misses log, 01/07/2026 to 11/12/2026');
   expect(shared[0].text).toContain('2 falls and 1 near miss');
-  expect(shared[0].files[0].name).toBe('falls-log-2026-07-01-to-2026-12-11.csv');
-  expect(shared[0].files[0].type).toBe('text/csv');
-  expect(shared[0].files[0].body.split('\r\n')).toHaveLength(5);
+  expect(shared[0].files.map((f) => [f.name, f.type])).toEqual([
+    ['falls-log-2026-07-01-to-2026-12-11.pdf', 'application/pdf'],
+    ['falls-log-2026-07-01-to-2026-12-11.csv', 'text/csv'],
+  ]);
+  expect(shared[0].files[0].body.startsWith('%PDF-')).toBe(true);
+  expect(shared[0].files[1].body.split('\r\n')).toHaveLength(5);
 });
 
 test('without a share sheet: email link has the address and log written in; copy works', async ({ page }) => {
@@ -100,6 +104,21 @@ test('without a share sheet: email link has the address and log written in; copy
   await page.getByRole('button', { name: '‹ Back' }).click();
   await page.getByRole('button', { name: /Send my log/ }).click();
   await expect(page.getByLabel('Send to (email)')).toHaveValue('coordinator@example.com');
+});
+
+test('save the PDF report with her name on it', async ({ page }) => {
+  await setUp(page, { share: true });
+  await page.getByLabel('Your name (shown on the report)').fill('Margaret');
+  const btn = page.getByRole('button', { name: /Save the report \(PDF\)/ });
+  await expect(btn).toBeEnabled({ timeout: 15000 });
+  const [download] = await Promise.all([page.waitForEvent('download'), btn.click()]);
+  expect(download.suggestedFilename()).toBe('falls-log-2026-09-12-to-2026-12-11.pdf');
+  const pdf = await readFile((await download.path())!);
+  expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+  expect((await PDFDocument.load(pdf)).getTitle()).toBe('Falls and near misses report for Margaret');
+  // Her name is remembered and greets her on Home.
+  await page.getByRole('button', { name: '‹ Back' }).click();
+  await expect(page.getByRole('heading', { name: 'Hello, Margaret' })).toBeVisible();
 });
 
 test('choose your own dates', async ({ page }) => {

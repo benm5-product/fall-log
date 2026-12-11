@@ -9,7 +9,10 @@ in plain English and tell me what to test on a phone.
 ## How it's built
 - React + Vite + TypeScript, one page, no router. Dexie (IndexedDB) for storage.
 - `src/core/` plain logic with no React (dates, entry rules, date ranges, CSV,
-  text export; later report totals). Unit-tested.
+  text export, report totals). Unit-tested.
+- `src/export/pdf.ts` the NDIS PDF (pdf-lib + fontkit, bundled Atkinson TTFs),
+  loaded only when Send opens. Built in the background so the share sheet opens
+  straight from the tap (iPhones require that).
 - `src/platform/` share sheet, file saving, copy. The Android app will swap
   these for native versions.
 - `src/data/` the only code that touches storage. All entry reads/writes go

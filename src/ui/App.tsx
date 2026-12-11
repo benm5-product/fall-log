@@ -129,6 +129,7 @@ export function App() {
         <Send
           entries={entries}
           name={settings.name}
+          onName={(n) => void setSetting('name', n).catch(() => {})}
           sendTo={settings.sendTo}
           onSendTo={(email) => void setSetting('sendTo', email).catch(() => {})}
           onBack={home}

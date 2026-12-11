@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Entry } from '../../core/entry';
 import { formatDate, formatTime, isDateStr, todayIn } from '../../core/dates';
 import { chronological, entryRow, toCsv } from '../../core/csv';
@@ -11,6 +11,7 @@ import { useFocusHeading } from '../useFocusHeading';
 interface Props {
   entries: Entry[] | undefined;
   name: string;
+  onName: (name: string) => void;
   sendTo: string;
   onSendTo: (email: string) => void;
   onBack: () => void;
@@ -25,16 +26,21 @@ const ShareIcon = () => (
 const SheetIcon = () => (
   <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="6" y="6" width="36" height="36" rx="4" /><path d="M6 18h36M6 30h36M20 6v36" /></svg>
 );
+const ReportIcon = () => (
+  <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 4h20l8 8v32H10Z" /><path d="M30 4v8h8M17 36V28M24 36V22M31 36v-6" /></svg>
+);
 const CopyIcon = () => (
   <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth={3.5} strokeLinejoin="round" aria-hidden="true"><rect x="14" y="14" width="28" height="28" rx="4" /><path d="M34 14V8a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v24a2 2 0 0 0 2 2h6" /></svg>
 );
 
-export function Send({ entries, name, sendTo, onSendTo, onBack }: Props) {
+export function Send({ entries, name: savedName, onName, sendTo, onSendTo, onBack }: Props) {
   const h = useFocusHeading<HTMLHeadingElement>();
   const today = todayIn();
   const [preset, setPreset] = useState<RangePreset>('3m');
   const [custom, setCustom] = useState({ from: '', to: today });
   const [email, setEmail] = useState(sendTo);
+  const [name, setName] = useState(savedName);
+  const [pdf, setPdf] = useState<{ key: string; file: File } | { key: string; error: true } | null>(null);
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
 
   const all = entries ?? [];
@@ -49,12 +55,41 @@ export function Send({ entries, name, sendTo, onSendTo, onBack }: Props) {
   const csvFile = () => new File([toCsv(list)], `${fileBase}.csv`, { type: 'text/csv' });
   const shareAvailable = canShareFiles([new File([''], 'x.csv', { type: 'text/csv' })]);
 
+  // Make the PDF in the background whenever what's in it changes, so it's ready
+  // the moment she taps (iPhones only open the share sheet straight after a tap).
+  const pdfKey = `${range.from}|${range.to}|${name.trim()}|${list.map((e) => e.id + e.updatedAt).join(',')}`;
+  useEffect(() => {
+    if (customProblem || !entries) return;
+    let stale = false;
+    const t = setTimeout(async () => {
+      try {
+        const { buildPdf, loadFonts } = await import('../../export/pdf');
+        const bytes = await buildPdf({ entries: list, range, name: name.trim(), generatedOn: today, fonts: await loadFonts() });
+        if (!stale) setPdf({ key: pdfKey, file: new File([bytes as BlobPart], `${fileBase}.pdf`, { type: 'application/pdf' }) });
+      } catch {
+        if (!stale) setPdf({ key: pdfKey, error: true });
+      }
+    }, 300);
+    return () => { stale = true; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pdfKey, customProblem, !entries]);
+  const pdfReady = pdf && pdf.key === pdfKey && 'file' in pdf ? pdf.file : null;
+  const pdfFailed = !!pdf && pdf.key === pdfKey && 'error' in pdf;
+  const pdfBusy = !customProblem && !pdfReady && !pdfFailed;
+
   async function onShare() {
-    const r = await shareFiles([csvFile()], subject, shareSummary(list, range, name));
+    const both = pdfReady ? [pdfReady, csvFile()] : [csvFile()];
+    const files = canShareFiles(both) ? both : pdfReady && canShareFiles([pdfReady]) ? [pdfReady] : [csvFile()];
+    const r = await shareFiles(files, subject, shareSummary(list, range, name));
     if (r === 'shared') setMsg({ text: 'Sent. Thank you.' });
     else if (r === 'cancelled') setMsg(null);
     else if (r === 'unsupported') { window.location.href = mailtoHref(email, subject, mailBody(list, range, name)); }
     else setMsg({ text: "That didn't work. Try “Write an email” or “Copy the log” instead.", bad: true });
+  }
+
+  function onDownloadPdf() {
+    if (!pdfReady) return;
+    setMsg(downloadFile(pdfReady) ? { text: `Saved ${pdfReady.name}.` } : { text: "The report wasn't saved. Try “Share” instead.", bad: true });
   }
 
   function onDownload() {
@@ -104,21 +139,31 @@ export function Send({ entries, name, sendTo, onSendTo, onBack }: Props) {
       )}
 
       <label className="field">
+        <span>Your name (shown on the report)</span>
+        <input type="text" autoComplete="name" value={name} placeholder="e.g. Margaret Smith"
+          onChange={(e) => { setName(e.target.value); onName(e.target.value.trim()); }} />
+      </label>
+
+      <label className="field">
         <span>Send to (email)</span>
         <input type="email" inputMode="email" autoComplete="email" value={email} placeholder="e.g. support coordinator or family"
           onChange={(e) => { setEmail(e.target.value); onSendTo(e.target.value.trim()); }} />
       </label>
 
       {shareAvailable && (
-        <button type="button" className="big primary" onClick={() => void onShare()} disabled={!!customProblem}>
+        <button type="button" className="big primary" onClick={() => void onShare()} disabled={!!customProblem || pdfBusy}>
           <ShareIcon />
-          <span>Share it<small>Opens email or messages with the spreadsheet attached{email.trim() ? ` – choose ${email.trim()}` : ''}</small></span>
+          <span>{pdfBusy ? 'Getting the report ready…' : 'Share it'}<small>Opens email or messages with the report and spreadsheet attached{email.trim() ? ` – choose ${email.trim()}` : ''}</small></span>
         </button>
       )}
       <a className={`big${shareAvailable ? '' : ' primary'}${customProblem ? ' off' : ''}`} href={customProblem ? undefined : mailtoHref(email, subject, mailBody(list, range, name))} aria-disabled={!!customProblem || undefined}>
         <MailIcon />
         <span>Write an email<small>Opens your email with the log written in</small></span>
       </a>
+      <button type="button" className="big" onClick={onDownloadPdf} disabled={!pdfReady}>
+        <ReportIcon />
+        <span>{pdfFailed ? 'The report could not be made' : 'Save the report (PDF)'}<small>For NDIS, your GP or OT: totals, a chart and every entry</small></span>
+      </button>
       <button type="button" className="big" onClick={onDownload} disabled={!!customProblem}>
         <SheetIcon />
         <span>Save as spreadsheet<small>A .csv file that opens in Excel or Google Sheets</small></span>
