@@ -2,13 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Entry, Kind } from '../core/entry';
 import type { KindFilter } from '../core/summary';
 import { entriesRepo, requestPersistentStorage } from '../data/entriesRepo';
-import { DEFAULT_SETTINGS, getSettings, setSetting, type Settings } from '../data/settings';
+import { DEFAULT_CAUSES, DEFAULT_LOCATIONS } from '../core/entry';
+import { applyRestore } from '../data/restore';
+import { DEFAULT_SETTINGS, getSettingRows, getSettings, setSetting, type Settings } from '../data/settings';
 import { useLive } from '../data/useLive';
 import { Ask } from './screens/Ask';
 import { Done } from './screens/Done';
 import { Home } from './screens/Home';
 import { Log } from './screens/Log';
 import { Send } from './screens/Send';
+import { Settings as SettingsScreen } from './screens/Settings';
 
 type Screen =
   | { name: 'home' }
@@ -16,7 +19,8 @@ type Screen =
   | { name: 'done'; entry: Entry }
   | { name: 'log'; notice?: string; run?: number }
   | { name: 'edit'; entry: Entry; run: number }
-  | { name: 'send' };
+  | { name: 'send' }
+  | { name: 'settings' };
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'home' });
@@ -79,6 +83,7 @@ export function App() {
           onRecord={(kind) => go({ name: 'ask', kind, run: ++run.current })}
           onLog={() => go({ name: 'log' })}
           onSend={() => go({ name: 'send' })}
+          onSettings={() => go({ name: 'settings' })}
         />
       )}
       {screen.name === 'ask' && (
@@ -133,6 +138,22 @@ export function App() {
           sendTo={settings.sendTo}
           onSendTo={(email) => void setSetting('sendTo', email).catch(() => {})}
           onBack={home}
+        />
+      )}
+      {screen.name === 'settings' && (
+        <SettingsScreen
+          settings={settings}
+          entries={entries}
+          onSet={(key, value) => void setSetting(key, value).catch(() => {})}
+          onBack={home}
+          defaults={{ locations: DEFAULT_LOCATIONS, causes: DEFAULT_CAUSES }}
+          backup={{
+            listAll: () => entriesRepo.listAll(),
+            settingRows: getSettingRows,
+            restore: applyRestore,
+          }}
+          onDeleteAll={(ids) => entriesRepo.softDeleteMany(ids)}
+          onUndoDeleteAll={(ids) => entriesRepo.restoreMany(ids)}
         />
       )}
     </main>

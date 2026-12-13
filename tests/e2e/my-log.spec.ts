@@ -115,20 +115,6 @@ test('a deleted entry stays deleted after reopening, and Home counts drop', asyn
   await expect(page.locator('.stat').first()).toContainText('1 fall');
 });
 
-test('delete all entries, then undo', async ({ page }) => {
-  await page.getByRole('button', { name: 'Delete all entries…' }).click();
-  await expect(page.getByText('Delete all 2 entries?')).toBeVisible();
-  await page.getByRole('button', { name: 'Tap again to delete all 2' }).click();
-  await expect(page.getByText('Nothing here yet.')).toBeVisible();
-  await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.locator('.entry')).toHaveCount(2);
-
-  await page.getByRole('button', { name: 'Delete all entries…' }).click();
-  await page.getByRole('button', { name: 'Tap again to delete all 2' }).click();
-  await page.getByRole('button', { name: '‹ Back' }).click();
-  await expect(page.locator('.stat').first()).toContainText('0 falls');
-});
-
 for (const scheme of ['light', 'dark'] as const) {
   test(`log: buttons 72px+, no sideways scrolling (${scheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });

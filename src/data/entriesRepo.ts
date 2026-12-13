@@ -116,6 +116,16 @@ export function createEntriesRepo(db: FallLogDB = defaultDb, storage: Storage | 
       });
     },
 
+    /** Every entry, including deleted ones (for backups). */
+    async listAll(): Promise<Entry[]> {
+      return db.entries.toArray();
+    },
+
+    /** Adds and updates entries from a restored backup in one step (all or nothing). */
+    async importEntries(entries: Entry[]): Promise<void> {
+      await db.entries.bulkPut(entries.map((e) => ({ ...e, dirty: 1 as const })));
+    },
+
     /** Live (not deleted) entries, newest first, plus anything still waiting in localStorage. */
     async list(): Promise<Entry[]> {
       const rows = await db.entries.toArray();

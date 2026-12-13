@@ -42,6 +42,9 @@ in plain English and tell me what to test on a phone.
   no time limits (two-tap actions don't time out), respect reduced motion.
 - Plain, kind wording. Australian formats (en-AU, day/month/year, am/pm).
 - Keep dependencies minimal.
+- Backups (`src/core/backup.ts`) are `{app:'fall-log', version:1, exportedAt,
+  entries, settings}`. Keep restoring old backups working; restore only adds or
+  updates (newer `updatedAt` wins), never deletes.
 - Raise `android/VERSION` whenever the app changes, so Android gets the update.
   Never change the package id `au.falllog.app` or the signing key. Never commit
   `keystore/` or `*.jks`.

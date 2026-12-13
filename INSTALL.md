@@ -32,5 +32,10 @@ stays in place.
 ## Keeping the log safe
 
 The log lives on the phone. Use **Send my log** regularly to email the report
-to yourself or family, so there's always a copy. (A backup button and, later,
-syncing to a second phone are on the way.)
+to yourself or family, so there's always a copy.
+
+Every so often, also open **Settings** (at the bottom of the start screen) and
+tap **Save a backup**. Keep that file somewhere safe (email it to yourself, or
+save it to iCloud Drive / Google Drive). On a new phone, install the app, open
+**Settings → Restore from a backup** and pick the file. Restoring only adds
+what's missing; it never deletes anything.

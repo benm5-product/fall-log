@@ -146,3 +146,26 @@ th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;verti
 th{white-space:nowrap}
 td.n{white-space:nowrap}
 @media(max-width:420px){.two{grid-template-columns:minmax(0,1fr)}}
+
+/* Settings */
+.settings-link{margin-top:28px}
+.set-section{margin-top:28px;padding-top:18px;border-top:2px solid var(--line)}
+.set-section h3{margin:0 0 4px;font-size:1.15rem}
+.set-section>.sub{margin:0 0 12px}
+.set-section .filters{margin:10px 0 0}
+.list-edit{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
+.list-edit li{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px 12px 12px 16px}
+.list-edit .item{display:block;font-weight:700;overflow-wrap:anywhere;margin-bottom:8px}
+.item-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.item-actions .act{padding:0 6px;font-size:.8rem}
+.act[disabled]{opacity:.4;cursor:default}
+.add-row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}
+.add-row .field{margin:12px 0 0}
+.add-btn{padding:0 24px}
+.msg.bad{border-color:var(--fall-ink)}
+.note{color:var(--soft);font-size:.9rem;margin:16px 0 0}
+.confirm{margin-top:16px;padding:16px 18px;border:3px solid var(--ink);border-radius:20px;background:var(--card)}
+.confirm h4{margin:0 0 8px;font-size:1.1rem}
+.confirm p{margin:6px 0}
+.confirm .next{margin-top:14px}
+.settings .live{margin-top:12px}

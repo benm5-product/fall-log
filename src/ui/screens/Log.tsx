@@ -27,7 +27,7 @@ export const whenText = (e: Entry) => `${formatDate(e.occurredDate)} · ${e.time
 
 export function Log({ entries, filter, onFilter, onBack, onChange, onDelete, onUndo, notice }: Props) {
   const h = useFocusHeading<HTMLHeadingElement>();
-  const [armed, setArmed] = useState<string | null>(null); // entry id, or 'all'
+  const [armed, setArmed] = useState<string | null>(null); // entry id
   const [undo, setUndo] = useState<{ ids: string[]; text: string } | null>(null);
   const [message, setMessage] = useState(notice ?? '');
   const undoBtn = useRef<HTMLButtonElement>(null);
@@ -126,21 +126,6 @@ export function Log({ entries, filter, onFilter, onBack, onChange, onDelete, onU
         </ul>
       )}
 
-      {list.length > 0 && (
-        <div className="danger-zone">
-          {armed === 'all' ? (
-            <>
-              <p><b>Delete all {list.length} entries?</b> You can undo this straight after.</p>
-              <button type="button" className="act danger wide" onClick={() => void confirmDelete(list.map((e) => e.id), `All ${list.length} entries deleted.`)}>
-                Tap again to delete all {list.length}
-              </button>
-              <button type="button" className="act wide" onClick={() => arm(null, '')}>Cancel</button>
-            </>
-          ) : (
-            <button type="button" className="act wide quiet" onClick={() => { setUndo(null); arm('all', ''); }}>Delete all entries…</button>
-          )}
-        </div>
-      )}
     </section>
   );
 }
